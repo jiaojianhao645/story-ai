@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>无限局</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    :root {
+      --purple: #6c5ce7;
+      --purple-light: #a29bfe;
+      --purple-dim: rgba(108,92,231,0.08);
+      --green: #00b894;
+      --red: #d63031;
+      --text: #2d3436;
+      --text-2: #636e72;
+      --text-3: #b2bec3;
+      --border: #dfe6e9;
+      --bg: #f8f9fc;
+      --card: #ffffff;
+      --sys-bg: #f0f0f8;
+      --sys-border: #d0ccf0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+      background: #eef0f5;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 20px 0 40px;
+    }
+
+    /* ── Phone shell ── */
+    .shell {
+      width: 390px;
+      min-height: 844px;
+      background: var(--bg);
+      border-radius: 40px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.06);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* ── Screens ── */
+    .screen {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(24px);
+      transition: opacity .3s ease, transform .3s ease;
+    }
+    .screen.active { opacity: 1; pointer-events: all; transform: translateX(0); }
+    .screen.exit   { opacity: 0; transform: translateX(-24px); pointer-events: none; }
+    ::-webkit-scrollbar { width: 0; }
+
+    /* ── Splash ── */
+    #s-splash {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 60px 32px;
+      background: linear-gradient(160deg, #fff 0%, #f3f0ff 100%);
+    }
+    .splash-badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--purple);
+      background: var(--purple-dim);
+      padding: 5px 12px;
+      border-radius: 20px;
+      margin-bottom: 24px;
+    }
+    .splash-title { font-size: 40px; font-weight: 800; color: var(--text); letter-spacing: 4px; margin-bottom: 10px; }
+    .splash-sub   { font-size: 14px; color: var(--text-2); line-height: 1.7; margin-bottom: 8px; }
+    .splash-hint  { font-size: 12px; color: var(--text-3); margin-bottom: 48px; }
+    .splash-btn {
+      background: var(--purple);
+      color: #fff;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 15px 48px;
+      border-radius: 50px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      box-shadow: 0 6px 24px rgba(108,92,231,0.35);
+      transition: transform .15s, box-shadow .15s;
+    }
+    .splash-btn:active { transform: scale(.97); box-shadow: 0 3px 12px rgba(108,92,231,0.3); }
+
+    /* ── Chapter screen ── */
+    #s-chapter { display: flex; flex-direction: column; }
+    .ch-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(248,249,252,0.92);
+      backdrop-filter: blur(12px);
+      padding: 16px 20px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ch-topbar-row { display: flex; align-items: center; justify-content: space-between; }
+    .ch-num {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: var(--purple);
+      text-transform: uppercase;
+    }
+    .balance-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--purple-dim);
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--purple);
+    }
+    .ch-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 4px;
+      line-height: 1.3;
+    }
+
+    /* ── Story text ── */
+    .story-body { padding: 20px 22px 0; }
+
+    .story-body p {
+      font-size: 15px;
+      line-height: 1.95;
+      color: #3a3a4a;
+      margin-bottom: .9em;
+    }
+
+    .sys-msg {
+      background: var(--sys-bg);
+      border-left: 3px solid var(--purple-light);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 14px;
+      margin: 14px 0;
+      font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+      font-size: 12.5px;
+      line-height: 1.8;
+      color: #5a5a8a;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .sys-msg .sys-warn { color: var(--red); }
+    .sys-msg .sys-ok   { color: var(--green); }
+    .sys-msg .sys-div  { color: var(--sys-border); font-size: 10px; }
+    .sys-msg strong    { color: var(--text); font-weight: 700; }
+
+    /* ── Vote panel ── */
+    .vote-panel {
+      margin: 24px 22px 0;
+      padding-bottom: 40px;
+    }
+    .vote-panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: var(--text-3);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .opt-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+
+    .opt-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: border-color .2s, background .2s, transform .1s;
+      position: relative;
+      overflow: hidden;
+    }
+    .opt-card:active { transform: scale(.99); }
+    .opt-card.selected {
+      border-color: var(--purple);
+      background: var(--purple-dim);
+    }
+    .opt-card.voted { cursor: default; }
+
+    .opt-row1 {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .opt-key {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: var(--text-3);
+      text-transform: uppercase;
+    }
+    .opt-card.selected .opt-key { color: var(--purple); }
+    .opt-pct {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .opt-card.selected .opt-pct,
+    .opt-card.voted .opt-pct { color: var(--purple); }
+
+    .opt-text { font-size: 14px; font-weight: 500; color: var(--text-2); line-height: 1.4; }
+    .opt-card.selected .opt-text { color: var(--text); }
+
+    .opt-bar { margin-top: 10px; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .opt-bar-fill { height: 100%; border-radius: 2px; background: var(--purple-light); width: 0; transition: width .55s cubic-bezier(.4,0,.2,1); }
+    .opt-card.selected .opt-bar-fill,
+    .opt-card.voted .opt-bar-fill { background: var(--purple); }
+
+    /* voter count */
+    .opt-voters { margin-top: 5px; font-size: 11px; color: var(--text-3); }
+
+    /* ── Bet row ── */
+    .bet-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .bet-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+    .bet-display {
+      flex: 1;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      text-align: center;
+    }
+    .bet-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      color: var(--text-2);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background .15s;
+    }
+    .bet-btn:active { background: var(--border); }
+
+    /* ── Confirm button ── */
+    .confirm-btn {
+      width: 100%;
+      background: var(--purple);
+      color: #fff;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 15px;
+      border-radius: 14px;
+      cursor: pointer;
+      opacity: .3;
+      pointer-events: none;
+      transition: opacity .2s, transform .15s;
+      box-shadow: 0 6px 20px rgba(108,92,231,0.25);
+      letter-spacing: .5px;
+    }
+    .confirm-btn.ready { opacity: 1; pointer-events: all; }
+    .confirm-btn:active { transform: scale(.98); }
+
+    /* voted state */
+    .voted-msg {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-3);
+      padding: 4px 0 8px;
+    }
+
+    /* ── Admin close-vote bar ── */
+    .admin-bar {
+      margin: 0 22px 24px;
+      padding: 12px 16px;
+      background: #fff8e1;
+      border: 1px solid #ffe082;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .admin-bar p { font-size: 12px; color: #7a6000; line-height: 1.4; }
+    .admin-btn {
+      background: #f59e0b;
+      color: #fff;
+      border: none;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform .15s;
+    }
+    .admin-btn:active { transform: scale(.97); }
+
+    /* ── Generating screen ── */
+    #s-generating {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 60px 32px;
+      background: #fff;
+    }
+    .gen-spinner {
+      width: 48px;
+      height: 48px;
+      border: 3px solid var(--border);
+      border-top-color: var(--purple);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-bottom: 24px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .gen-title { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .gen-sub { font-size: 14px; color: var(--text-2); line-height: 1.6; margin-bottom: 6px; }
+    .gen-winner {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--purple-dim);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--purple);
+      margin-top: 16px;
+    }
+
+    /* ── Result banner (shown inside chapter after close) ── */
+    .result-banner {
+      margin: 0 22px 20px;
+      background: linear-gradient(135deg, var(--purple-dim), rgba(162,155,254,0.12));
+      border: 1px solid rgba(108,92,231,0.2);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .result-banner .rb-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: var(--purple);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .result-banner .rb-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+    .result-banner .rb-sub { font-size: 12px; color: var(--text-2); }
+
+    /* vote bars in result */
+    .result-bars { margin: 0 22px 20px; display: flex; flex-direction: column; gap: 8px; }
+    .rb-row { display: flex; align-items: center; gap: 10px; }
+    .rb-key { font-size: 11px; font-weight: 800; color: var(--text-3); width: 18px; }
+    .rb-track { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+    .rb-fill { height: 100%; border-radius: 4px; background: var(--border); width: 0; transition: width .7s cubic-bezier(.4,0,.2,1); }
+    .rb-fill.win { background: var(--purple); }
+    .rb-pct { font-size: 12px; font-weight: 700; color: var(--text-3); width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+    .rb-pct.win { color: var(--purple); }
+
+    .next-ch-btn {
+      display: block;
+      width: calc(100% - 44px);
+      margin: 0 22px 32px;
+      background: var(--purple);
+      color: #fff;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 15px;
+      border-radius: 14px;
+      cursor: pointer;
+      text-align: center;
+      box-shadow: 0 6px 20px rgba(108,92,231,0.25);
+      transition: transform .15s;
+    }
+    .next-ch-btn:active { transform: scale(.98); }
+  </style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ══ SPLASH ══ -->
+  <div class="screen active" id="s-splash">
+    <div class="splash-badge">AI 连载故事 · 本地演示</div>
+    <div class="splash-title">无限局</div>
+    <p class="splash-sub">每章三个走向<br/>你们共同押注，票数最高的选项推进故事</p>
+    <p class="splash-hint">连载中 · 每章由 AI 根据投票结果生成</p>
+    <button class="splash-btn" onclick="initSession()">进入游戏</button>
+  </div>
+
+  <!-- ══ CHAPTER ══ -->
+  <div class="screen" id="s-chapter">
+    <!-- top bar -->
+    <div class="ch-topbar">
+      <div class="ch-topbar-row">
+        <span class="ch-num" id="ch-num-label">第一章</span>
+        <div class="balance-pill">
+          <span>💰</span>
+          <span id="balance-display">1000</span>
+        </div>
+      </div>
+      <div class="ch-title" id="ch-title-display">载入中…</div>
+    </div>
+
+    <!-- story text -->
+    <div class="story-body" id="story-body"></div>
+
+    <!-- result banner (hidden until chapter closed) -->
+    <div class="result-banner" id="result-banner" style="display:none">
+      <div class="rb-tag">投票结果</div>
+      <div class="rb-title" id="rb-title"></div>
+      <div class="rb-sub" id="rb-sub"></div>
+    </div>
+    <div class="result-bars" id="result-bars" style="display:none"></div>
+    <button class="next-ch-btn" id="next-ch-btn" style="display:none" onclick="goNextChapter()">
+      进入下一章 ›
+    </button>
+
+    <!-- vote panel -->
+    <div class="vote-panel" id="vote-panel">
+      <div class="vote-panel-title">投票 · 选择故事走向</div>
+      <div class="opt-list" id="opt-list"></div>
+
+      <div class="bet-row" id="bet-row">
+        <span class="bet-label">押注</span>
+        <div class="bet-display" id="bet-val">100</div>
+        <button class="bet-btn" onclick="changeBet(-10)">−</button>
+        <button class="bet-btn" onclick="changeBet(+10)">＋</button>
+        <span class="bet-label">积分</span>
+      </div>
+
+      <button class="confirm-btn" id="confirm-btn" onclick="submitVote()">确认押注</button>
+      <div class="voted-msg" id="voted-msg" style="display:none"></div>
+    </div>
+
+    <!-- admin close-vote -->
+    <div class="admin-bar" id="admin-bar" style="display:none">
+      <p>【演示】关闭投票后 AI 将生成下一章</p>
+      <button class="admin-btn" onclick="closeVote()">关闭投票 →</button>
+    </div>
+
+  </div>
+
+  <!-- ══ GENERATING ══ -->
+  <div class="screen" id="s-generating">
+    <div class="gen-spinner"></div>
+    <div class="gen-title">AI 正在写下一章…</div>
+    <p class="gen-sub">根据投票结果<br/>生成约 3000 字的新章节</p>
+    <div class="gen-winner" id="gen-winner"></div>
+  </div>
+
+</div>
+
+<script>
+// ─── Session & balance ────────────────────────────────────────────────────────
+
+function getOrCreateSession() {
+  let id = localStorage.getItem('ss_session')
+  if (!id) {
+    id = 'sess_' + Math.random().toString(36).slice(2) + Date.now().toString(36)
+    localStorage.setItem('ss_session', id)
+  }
+  return id
+}
+
+function getBalance() {
+  return parseInt(localStorage.getItem('ss_balance') || '1000', 10)
+}
+function setBalance(n) {
+  localStorage.setItem('ss_balance', Math.max(0, n).toString())
+  document.getElementById('balance-display').textContent = Math.max(0, n)
+}
+
+const SESSION = getOrCreateSession()
+let betAmt = 100
+let selectedOpt = null
+let currentChapterNum = 1
+let pollTimer = null
+let chapterStatus = 'open'
+
+// ─── Screen transitions ───────────────────────────────────────────────────────
+
+function go(fromId, toId) {
+  const f = document.getElementById(fromId)
+  const t = document.getElementById(toId)
+  f.classList.add('exit')
+  setTimeout(() => f.classList.remove('active', 'exit'), 320)
+  t.classList.add('active')
+  t.style.transform = 'translateX(24px)'
+  requestAnimationFrame(() => { t.style.transform = '' })
+  t.scrollTop = 0
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+
+async function initSession() {
+  setBalance(getBalance())
+  go('s-splash', 's-chapter')
+  await loadChapter(1)
+  startPolling()
+}
+
+async function loadChapter(num) {
+  currentChapterNum = num
+  const [chRes, stateRes] = await Promise.all([
+    fetch(`/api/chapter/${num}`),
+    fetch('/api/state')
+  ])
+  const ch = await chRes.json()
+  const st = await stateRes.json()
+
+  document.getElementById('ch-num-label').textContent = `第 ${num} 章`
+  document.getElementById('ch-title-display').textContent = ch.title
+  document.getElementById('story-body').innerHTML = ch.content || '<p style="color:#aaa">章节内容载入中…</p>'
+
+  chapterStatus = st.status
+  renderVotePanel(st)
+}
+
+// ─── Vote panel rendering ─────────────────────────────────────────────────────
+
+async function renderVotePanel(st) {
+  chapterStatus = st.status
+  const myVoteRes = await fetch(`/api/my-vote?sessionId=${SESSION}`)
+  const { vote: myVote } = await myVoteRes.json()
+
+  const opts = st.options
+  const odds = st.odds
+  const keys = ['A','B','C']
+
+  // Hide/show sections
+  const votePanel  = document.getElementById('vote-panel')
+  const resultBanner = document.getElementById('result-banner')
+  const resultBars   = document.getElementById('result-bars')
+  const nextBtn    = document.getElementById('next-ch-btn')
+  const adminBar   = document.getElementById('admin-bar')
+
+  if (st.status === 'closed' || st.status === 'generating' || st.status === 'error') {
+    // Show result
+    votePanel.style.display = 'none'
+    adminBar.style.display = 'none'
+    resultBanner.style.display = 'block'
+    resultBars.style.display = 'flex'
+
+    const winner = st.winner
+    const winText = winner ? opts[winner].text : '—'
+    document.getElementById('rb-title').textContent = `选项 ${winner} 胜出`
+    document.getElementById('rb-sub').textContent = `${winText} · ${st.totalVoters} 人参与`
+
+    // Bars
+    resultBars.innerHTML = keys.map(k => `
+      <div class="rb-row">
+        <span class="rb-key">${k}</span>
+        <div class="rb-track"><div class="rb-fill ${k === winner ? 'win' : ''}" id="rb-fill-${k}"></div></div>
+        <span class="rb-pct ${k === winner ? 'win' : ''}" id="rb-pct-${k}">0%</span>
+      </div>`).join('')
+
+    setTimeout(() => {
+      keys.forEach(k => {
+        const fill = document.getElementById(`rb-fill-${k}`)
+        const pct  = document.getElementById(`rb-pct-${k}`)
+        const val  = odds[k] || 0
+        if (fill) fill.style.width = val + '%'
+        if (pct)  animNum(pct, 0, val, 600, '%')
+      })
+    }, 150)
+
+    if (st.status === 'closed' && currentChapterNum < st.currentChapter) {
+      nextBtn.style.display = 'block'
+    }
+    return
+  }
+
+  // Open chapter
+  resultBanner.style.display = 'none'
+  resultBars.style.display = 'none'
+  nextBtn.style.display = 'none'
+  votePanel.style.display = 'block'
+
+  const isVoted = !!myVote
+  const betRow  = document.getElementById('bet-row')
+  const confirmBtn = document.getElementById('confirm-btn')
+  const votedMsg   = document.getElementById('voted-msg')
+
+  // Render option cards
+  const list = document.getElementById('opt-list')
+  list.innerHTML = keys.map(k => {
+    const o = opts[k]
+    const pct = odds[k] || 0
+    const isSelected = selectedOpt === k
+    const isMyVote   = isVoted && myVote.option === k
+    const cls = [
+      'opt-card',
+      isSelected ? 'selected' : '',
+      isVoted ? 'voted' : ''
+    ].filter(Boolean).join(' ')
+
+    return `
+    <div class="${cls}" id="opt-${k}" onclick="${isVoted ? '' : `selectOpt('${k}')`}">
+      <div class="opt-row1">
+        <span class="opt-key">选项 ${k}${isMyVote ? ' ✓' : ''}</span>
+        <span class="opt-pct" id="pct-${k}">${pct.toFixed(1)}%</span>
+      </div>
+      <div class="opt-text">${o.text}</div>
+      <div class="opt-bar"><div class="opt-bar-fill" id="bar-${k}" style="width:${pct}%"></div></div>
+      <div class="opt-voters">${o.count} 人 · ${o.credits} 积分</div>
+    </div>`
+  }).join('')
+
+  if (isVoted) {
+    betRow.style.display = 'none'
+    confirmBtn.style.display = 'none'
+    votedMsg.style.display = 'block'
+    votedMsg.textContent = `已押注 ${myVote.amount} 积分到选项 ${myVote.option}`
+    // Show admin close button if voted
+    adminBar.style.display = 'flex'
+  } else {
+    betRow.style.display = 'flex'
+    confirmBtn.style.display = 'block'
+    votedMsg.style.display = 'none'
+    adminBar.style.display = 'none'
+    updateConfirmBtn()
+  }
+}
+
+function selectOpt(k) {
+  selectedOpt = k
+  document.querySelectorAll('.opt-card').forEach(c => c.classList.remove('selected'))
+  const card = document.getElementById(`opt-${k}`)
+  if (card) card.classList.add('selected')
+  updateConfirmBtn()
+}
+
+function updateConfirmBtn() {
+  const btn = document.getElementById('confirm-btn')
+  if (selectedOpt) btn.classList.add('ready')
+  else btn.classList.remove('ready')
+}
+
+function changeBet(delta) {
+  const bal = getBalance()
+  betAmt = Math.max(10, Math.min(Math.min(500, bal), betAmt + delta))
+  document.getElementById('bet-val').textContent = betAmt
+}
+
+async function submitVote() {
+  if (!selectedOpt) return
+  const bal = getBalance()
+  if (bal < betAmt) {
+    alert('余额不足')
+    return
+  }
+
+  const res = await fetch('/api/vote', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId: SESSION, option: selectedOpt, amount: betAmt })
+  })
+  const data = await res.json()
+  if (!res.ok) { alert(data.error); return }
+
+  setBalance(bal - betAmt)
+  selectedOpt = null
+  renderVotePanel({ ...data, status: 'open', winner: null, currentChapter: currentChapterNum })
+}
+
+// ─── Admin: close vote ────────────────────────────────────────────────────────
+
+async function closeVote() {
+  if (!confirm('关闭本章投票并开始 AI 生成下一章？')) return
+  const res = await fetch('/api/close', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+  const data = await res.json()
+  if (!res.ok) { alert(data.error); return }
+
+  const winnerTexts = { A: '联手探索', B: '独自深入', C: '暗中观察' }
+  document.getElementById('gen-winner').textContent =
+    `选项 ${data.winner} 胜出 · AI 正在续写…`
+
+  go('s-chapter', 's-generating')
+  pollForGeneration(data.nextChapter)
+}
+
+function pollForGeneration(nextNum) {
+  const t = setInterval(async () => {
+    const res = await fetch(`/api/chapter/${nextNum}`)
+    const ch  = await res.json()
+    if (ch.status === 'open') {
+      clearInterval(t)
+      go('s-generating', 's-chapter')
+      await loadChapter(nextNum)
+      startPolling()
+    } else if (ch.status === 'error') {
+      clearInterval(t)
+      alert('生成失败：' + (ch.errorMsg || '未知错误'))
+      go('s-generating', 's-chapter')
+    }
+  }, 3000)
+}
+
+async function goNextChapter() {
+  const stRes = await fetch('/api/state')
+  const st = await stRes.json()
+  if (st.status === 'open') {
+    go('s-chapter', 's-chapter')
+    await loadChapter(st.currentChapter)
+    document.getElementById('s-chapter').scrollTop = 0
+  } else if (st.status === 'generating') {
+    document.getElementById('gen-winner').textContent = 'AI 正在写下一章…'
+    go('s-chapter', 's-generating')
+    pollForGeneration(st.currentChapter)
+  }
+}
+
+// ─── Polling ──────────────────────────────────────────────────────────────────
+
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer)
+  pollTimer = setInterval(async () => {
+    if (!document.getElementById('s-chapter').classList.contains('active')) return
+    const res  = await fetch('/api/state')
+    const st   = await res.json()
+    updateLiveOdds(st)
+    if (st.status !== chapterStatus) {
+      chapterStatus = st.status
+      renderVotePanel(st)
+    }
+  }, 4000)
+}
+
+function updateLiveOdds(st) {
+  if (st.status !== 'open') return
+  const odds = st.odds
+  ;['A','B','C'].forEach(k => {
+    const bar = document.getElementById(`bar-${k}`)
+    const pct = document.getElementById(`pct-${k}`)
+    if (bar) bar.style.width = (odds[k] || 0) + '%'
+    if (pct) pct.textContent = (odds[k] || 0).toFixed(1) + '%'
+  })
+}
+
+// ─── Utility ──────────────────────────────────────────────────────────────────
+
+function animNum(el, from, to, dur, suffix) {
+  const t0 = performance.now()
+  ;(function tick(now) {
+    const p = Math.min((now - t0) / dur, 1)
+    const e = 1 - Math.pow(1 - p, 3)
+    el.textContent = (from + (to - from) * e).toFixed(1) + suffix
+    if (p < 1) requestAnimationFrame(tick)
+  })(t0)
+}
+</script>
+</body>
+</html>
